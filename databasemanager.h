@@ -12,24 +12,24 @@ public:
     explicit DatabaseManager(QObject *parent = nullptr);
     ~DatabaseManager();
 
-    // Инициализация БД и создание таблиц при первом запуске
+    // РРЅРёС†РёР°Р»РёР·Р°С†РёСЏ Р‘Р” Рё СЃРѕР·РґР°РЅРёРµ С‚Р°Р±Р»РёС† РїСЂРё РїРµСЂРІРѕРј Р·Р°РїСѓСЃРєРµ
     bool initDatabase(const QString &dbPath = "cpp_quiz.db");
 
-    // Получение списка тем (id -> название: Указатели, ООП, Структуры данных)
+    // РџРѕР»СѓС‡РµРЅРёРµ СЃРїРёСЃРєР° С‚РµРј (id -> РЅР°Р·РІР°РЅРёРµ: РЈРєР°Р·Р°С‚РµР»Рё, РћРћРџ, РЎС‚СЂСѓРєС‚СѓСЂС‹ РґР°РЅРЅС‹С…)
     QMap<int, QString> getCategories();
     int getTotalQuestionsCount(int categoryId = -1);
 
-    // Загрузка вопросов для теста
+    // Р—Р°РіСЂСѓР·РєР° РІРѕРїСЂРѕСЃРѕРІ РґР»СЏ С‚РµСЃС‚Р°
     QVector<Question> getQuestions(int categoryId = -1);
     QVector<Question> getQuestionsByIds(const QVector<int> &ids);
 
-    // --- Механизм надежности (п. 1.1.3 ТЗ) ---
+    // --- РњРµС…Р°РЅРёР·Рј РЅР°РґРµР¶РЅРѕСЃС‚Рё (Рї. 1.1.3 РўР—) ---
     bool hasSavedSession();
     SessionState loadSavedSession();
     bool saveSessionProgress(const SessionState &state);
     void clearSavedSession();
 
-    // Сохранение финального результата в архив
+    // РЎРѕС…СЂР°РЅРµРЅРёРµ С„РёРЅР°Р»СЊРЅРѕРіРѕ СЂРµР·СѓР»СЊС‚Р°С‚Р° РІ Р°СЂС…РёРІ
     bool saveFinalResult(const QuizResult &result, QuizMode mode);
 
 private:

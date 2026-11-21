@@ -11,22 +11,22 @@ class QuizEngine : public QObject {
 public:
     explicit QuizEngine(DatabaseManager *dbManager, QObject *parent = nullptr);
 
-    // ������ ������ ����� ��� �������������� �����������
+    // Р—Р°РїСѓСЃРє РЅРѕРІРѕРіРѕ С‚РµСЃС‚Р° РёР»Рё РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ РїСЂРµСЂРІР°РЅРЅРѕРіРѕ
     void startNewQuiz(int categoryId, QuizMode mode, int examDurationSeconds = 600);
     bool resumeSavedQuiz();
 
-    // ��������� ������ ������������
+    // РћР±СЂР°Р±РѕС‚РєР° РѕС‚РІРµС‚Р° РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
     void submitAnswer(int selectedAnswerId);
     void nextQuestion();
 
-    // ������� �������� ���������
+    // Р“РµС‚С‚РµСЂС‹ С‚РµРєСѓС‰РµРіРѕ СЃРѕСЃС‚РѕСЏРЅРёСЏ
     Question currentQuestion() const;
     int currentQuestionIndex() const;
     int totalQuestions() const;
     QuizMode currentMode() const;
 
 signals:
-    // ������� ��� ���������� UI � MainWindow
+    // РЎРёРіРЅР°Р»С‹ РґР»СЏ РѕР±РЅРѕРІР»РµРЅРёСЏ UI РІ MainWindow
     void questionChanged(const Question &q, int index, int total);
     void answerChecked(bool isCorrect, int correctAnswerId, const QString &explanation);
     void timerTick(int secondsLeft);
@@ -43,7 +43,7 @@ private:
     SessionState m_state;
 
     void finishQuiz();
-    QString generateRecommendations() const; // ������ ������ �� ����� (�. 1.2.3)
+    QString generateRecommendations() const; // РђРЅР°Р»РёР· РѕС€РёР±РѕРє РїРѕ С‚РµРјР°Рј (Рї. 1.2.3)
 };
 
 #endif // QUIZENGINE_H

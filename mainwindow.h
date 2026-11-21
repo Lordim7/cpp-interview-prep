@@ -26,14 +26,14 @@ public:
     ~MainWindow();
 
 private slots:
-    // Слоты навигации и кнопок
+    // РЎР»РѕС‚С‹ РЅР°РІРёРіР°С†РёРё Рё РєРЅРѕРїРѕРє
     void onStartNewClicked();
     void onResumeClicked();
     void onSubmitAnswerClicked();
     void onNextQuestionClicked();
     void onBackToMenuClicked();
 
-    // Слоты от QuizEngine
+    // РЎР»РѕС‚С‹ РѕС‚ QuizEngine
     void updateQuestionUI(const Question &q, int index, int total);
     void showAnswerFeedback(bool isCorrect, int correctAnswerId, const QString &explanation);
     void updateTimerUI(int secondsLeft);
@@ -47,14 +47,14 @@ private:
 
     QStackedWidget *m_stackedWidget;
 
-    // --- Подсистема 1: Правила и настройки ---
+    // --- РџРѕРґСЃРёСЃС‚РµРјР° 1: РџСЂР°РІРёР»Р° Рё РЅР°СЃС‚СЂРѕР№РєРё ---
     QLabel *m_rulesLabel;
     QComboBox *m_categoryCombo;
     QRadioButton *m_radioTraining;
     QRadioButton *m_radioExam;
     QPushButton *m_btnResume;
 
-    // --- Подсистема 2: Тестирование ---
+    // --- РџРѕРґСЃРёСЃС‚РµРјР° 2: РўРµСЃС‚РёСЂРѕРІР°РЅРёРµ ---
     QLabel *m_progressLabel;
     QLabel *m_categoryLabel;
     QLabel *m_timerLabel;
@@ -66,12 +66,12 @@ private:
     QPushButton *m_btnSubmit;
     QPushButton *m_btnNext;
 
-    // --- Подсистема 3: Подведение итогов ---
+    // --- РџРѕРґСЃРёСЃС‚РµРјР° 3: РџРѕРґРІРµРґРµРЅРёРµ РёС‚РѕРіРѕРІ ---
     QLabel *m_resultSummaryLabel;
     QTextEdit *m_recommendationsEdit;
     QTextEdit *m_mistakesEdit;
 
-    // Методы построения экранов
+    // РњРµС‚РѕРґС‹ РїРѕСЃС‚СЂРѕРµРЅРёСЏ СЌРєСЂР°РЅРѕРІ
     void setupCustomUI();
     QWidget* createMenuPage();
     QWidget* createQuizPage();
