@@ -10,7 +10,6 @@
 #include <QTextEdit>
 #include <QVBoxLayout>
 #include <QButtonGroup>
-
 #include "DatabaseManager.h"
 #include "QuizEngine.h"
 
@@ -47,14 +46,14 @@ private:
 
     QStackedWidget *m_stackedWidget;
 
-    // --- Подсистема 1: Правила и настройки ---
+    // Подсистема 1: Правила и настройки
     QLabel *m_rulesLabel;
     QComboBox *m_categoryCombo;
     QRadioButton *m_radioTraining;
     QRadioButton *m_radioExam;
     QPushButton *m_btnResume;
 
-    // --- Подсистема 2: Тестирование ---
+    // Подсистема 2: Тестирование
     QLabel *m_progressLabel;
     QLabel *m_categoryLabel;
     QLabel *m_timerLabel;
@@ -66,7 +65,7 @@ private:
     QPushButton *m_btnSubmit;
     QPushButton *m_btnNext;
 
-    // --- Подсистема 3: Подведение итогов ---
+    // Подсистема 3: Подведение итогов
     QLabel *m_resultSummaryLabel;
     QTextEdit *m_recommendationsEdit;
     QTextEdit *m_mistakesEdit;

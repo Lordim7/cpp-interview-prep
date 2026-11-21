@@ -46,16 +46,16 @@ void MainWindow::setupCustomUI() {
     m_stackedWidget->addWidget(createResultPage()); // Индекс 2: Итоги
 }
 
-// ==========================================
-// ЭКРАН 1: ПРАВИЛА И ВЫБОР РЕЖИМА (п. 1.1.1)
-// ==========================================
+
+// ЭКРАН 1: ПРАВИЛА И ВЫБОР РЕЖИМА
+
 QWidget* MainWindow::createMenuPage() {
     QWidget *page = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setSpacing(15);
     layout->setContentsMargins(30, 20, 30, 20);
 
-    QLabel *title = new QLabel("<h2>Система проверки знаний по языку C++</h2>", page);
+    QLabel *title = new QLabel("Система проверки знаний по языку C++", page);
     title->setAlignment(Qt::AlignCenter);
     layout->addWidget(title);
 
@@ -174,9 +174,9 @@ QWidget* MainWindow::createQuizPage() {
     return page;
 }
 
-// ==========================================
+
 // ЭКРАН 3: ПОДВЕДЕНИЕ ИТОГОВ (п. 1.2.3)
-// ==========================================
+
 QWidget* MainWindow::createResultPage() {
     QWidget *page = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout(page);
@@ -210,9 +210,9 @@ QWidget* MainWindow::createResultPage() {
     return page;
 }
 
-// ==========================================
+
 // ЛОГИКА ОБНОВЛЕНИЯ ЭКРАНОВ
-// ==========================================
+
 void MainWindow::refreshMenuState() {
     int totalQ = m_db->getTotalQuestionsCount(-1);
 
@@ -347,7 +347,7 @@ void MainWindow::showResultsUI(const QuizResult &result) {
 
     m_recommendationsEdit->setPlainText(result.recommendations);
 
-    // Формируем разбор ошибок (п. 1.1.1 и 1.2.3 ТЗ)
+    // Формируем разбор ошибок
     QVector<Question> allQuestions = m_db->getQuestions(-1);
     QString mistakesText;
     int errorNum = 1;
