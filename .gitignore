@@ -1,0 +1,19 @@
+# Настройки пользователя Qt Creator
+*.pro.user*
+*.autosave
+
+# Папки и файлы сборки
+build-*
+debug/
+release/
+Makefile*
+*.o
+*.obj
+*.exe
+moc_*
+ui_*
+qrc_*
+
+# Локальная база данных (создастся сама при первом запуске)
+*.db
+*.sqlite
