@@ -13,7 +13,6 @@ MainWindow::MainWindow(QWidget *parent) :
     setWindowTitle("ИС: Проверка знаний по C++ (Подготовка к собеседованию)");
     resize(800, 600);
 
-    // 1. Инициализация БД и движка
     m_db = new DatabaseManager(this);
     if (!m_db->initDatabase("cpp_quiz.db")) {
         QMessageBox::critical(this, "Ошибка БД", "Не удалось открыть базу данных SQLite!");
@@ -21,10 +20,8 @@ MainWindow::MainWindow(QWidget *parent) :
 
     m_engine = new QuizEngine(m_db, this);
 
-    // 2. Построение интерфейса
     setupCustomUI();
 
-    // 3. Связывание сигналов движка со слотами интерфейса
     connect(m_engine, &QuizEngine::questionChanged, this, &MainWindow::updateQuestionUI);
     connect(m_engine, &QuizEngine::answerChecked, this, &MainWindow::showAnswerFeedback);
     connect(m_engine, &QuizEngine::timerTick, this, &MainWindow::updateTimerUI);
@@ -37,17 +34,21 @@ MainWindow::~MainWindow() {
     delete ui;
 }
 
+void MainWindow::closeEvent(QCloseEvent *event) {
+    if (m_engine) {
+        m_engine->saveStateOnExit();
+    }
+    QMainWindow::closeEvent(event);
+}
+
 void MainWindow::setupCustomUI() {
     m_stackedWidget = new QStackedWidget(this);
     setCentralWidget(m_stackedWidget);
 
-    m_stackedWidget->addWidget(createMenuPage());   // Индекс 0: Правила и старт
-    m_stackedWidget->addWidget(createQuizPage());   // Индекс 1: Тестирование
-    m_stackedWidget->addWidget(createResultPage()); // Индекс 2: Итоги
+    m_stackedWidget->addWidget(createMenuPage());
+    m_stackedWidget->addWidget(createQuizPage());
+    m_stackedWidget->addWidget(createResultPage());
 }
-
-
-// ЭКРАН 1: ПРАВИЛА И ВЫБОР РЕЖИМА
 
 QWidget* MainWindow::createMenuPage() {
     QWidget *page = new QWidget(this);
@@ -55,11 +56,10 @@ QWidget* MainWindow::createMenuPage() {
     layout->setSpacing(15);
     layout->setContentsMargins(30, 20, 30, 20);
 
-    QLabel *title = new QLabel("Система проверки знаний по языку C++", page);
+    QLabel *title = new QLabel("<h2>Система проверки знаний по языку C++</h2>", page);
     title->setAlignment(Qt::AlignCenter);
     layout->addWidget(title);
 
-    // Блок правил тестирования (Подсистема 1 из ТЗ)
     QGroupBox *rulesBox = new QGroupBox("Правила тестирования и руководство", page);
     QVBoxLayout *rulesLayout = new QVBoxLayout(rulesBox);
     m_rulesLabel = new QLabel(page);
@@ -67,7 +67,6 @@ QWidget* MainWindow::createMenuPage() {
     rulesLayout->addWidget(m_rulesLabel);
     layout->addWidget(rulesBox);
 
-    // Настройки теста
     QGroupBox *settingsBox = new QGroupBox("Параметры тестирования", page);
     QVBoxLayout *setLayout = new QVBoxLayout(settingsBox);
 
@@ -85,14 +84,12 @@ QWidget* MainWindow::createMenuPage() {
     setLayout->addWidget(m_radioExam);
     layout->addWidget(settingsBox);
 
-    // Кнопки запуска
     QPushButton *btnStart = new QPushButton("Начать новое тестирование", page);
     btnStart->setMinimumHeight(40);
     connect(btnStart, &QPushButton::clicked, this, &MainWindow::onStartNewClicked);
     layout->addWidget(btnStart);
 
-    // Кнопка восстановления прогресса (Требование надежности п. 1.1.3)
-    m_btnResume = new QPushButton("Продолжить незавершенный тест (Автосохранение)", page);
+    m_btnResume = new QPushButton("Продолжить прерванное тестирование", page);
     m_btnResume->setMinimumHeight(40);
     m_btnResume->setStyleSheet("background-color: #d9edf7; font-weight: bold;");
     connect(m_btnResume, &QPushButton::clicked, this, &MainWindow::onResumeClicked);
@@ -102,22 +99,18 @@ QWidget* MainWindow::createMenuPage() {
     return page;
 }
 
-// ==========================================
-// ЭКРАН 2: ТЕСТИРОВАНИЕ (п. 1.1.1)
-// ==========================================
 QWidget* MainWindow::createQuizPage() {
     QWidget *page = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setSpacing(12);
     layout->setContentsMargins(25, 20, 25, 20);
 
-    // Верхняя панель: прогресс, тема, таймер
     QHBoxLayout *topBar = new QHBoxLayout();
-    m_progressLabel = new QLabel("Вопрос 1 из X", page);
+    m_progressLabel = new QLabel(page);
     m_progressLabel->setStyleSheet("font-weight: bold;");
-    m_categoryLabel = new QLabel("Тема: ...", page);
-    m_timerLabel = new QLabel("Осталось: 10:00", page);
-    m_timerLabel->setStyleSheet("color: #d9534f; font-weight: bold;");
+    m_categoryLabel = new QLabel(page);
+    m_timerLabel = new QLabel(page);
+    m_timerLabel->setStyleSheet("color: #d9534f; font-weight: bold; font-size: 14px;");
 
     topBar->addWidget(m_progressLabel);
     topBar->addStretch();
@@ -126,28 +119,24 @@ QWidget* MainWindow::createQuizPage() {
     topBar->addWidget(m_timerLabel);
     layout->addLayout(topBar);
 
-    // Текст вопроса
     m_questionTextLabel = new QLabel(page);
     m_questionTextLabel->setWordWrap(true);
-    m_questionTextLabel->setStyleSheet("font-size: 14px; font-weight: bold; margin-top: 10px;");
+    m_questionTextLabel->setStyleSheet("font-size: 14px; font-weight: bold;");
     layout->addWidget(m_questionTextLabel);
 
-    // Поле для фрагмента кода C++
     m_codeEdit = new QTextEdit(page);
     m_codeEdit->setReadOnly(true);
     m_codeEdit->setMaximumHeight(130);
-    QFont monoFont("Courier New", 10);
-    m_codeEdit->setFont(monoFont);
-    m_codeEdit->setStyleSheet("background-color: #f4f4f4; border: 1px solid #ccc;");
+    QFont codeFont("Courier New", 10);
+    m_codeEdit->setFont(codeFont);
+    m_codeEdit->setStyleSheet("background-color: #f5f5f5; border: 1px solid #ccc;");
     layout->addWidget(m_codeEdit);
 
-    // Контейнер для вариантов ответа
-    QGroupBox *ansBox = new QGroupBox("Варианты ответа", page);
-    m_answersLayout = new QVBoxLayout(ansBox);
+    QGroupBox *answersBox = new QGroupBox("Варианты ответа", page);
+    m_answersLayout = new QVBoxLayout(answersBox);
     m_answersGroup = new QButtonGroup(this);
-    layout->addWidget(ansBox);
+    layout->addWidget(answersBox);
 
-    // Блок пояснения (для тренировочного режима)
     m_feedbackLabel = new QLabel(page);
     m_feedbackLabel->setWordWrap(true);
     m_feedbackLabel->setVisible(false);
@@ -155,8 +144,10 @@ QWidget* MainWindow::createQuizPage() {
 
     layout->addStretch();
 
-    // Кнопки управления
     QHBoxLayout *btnBar = new QHBoxLayout();
+    QPushButton *btnAbort = new QPushButton("В меню", page);
+    connect(btnAbort, &QPushButton::clicked, this, &MainWindow::onBackToMenuClicked);
+
     m_btnSubmit = new QPushButton("Ответить", page);
     m_btnSubmit->setMinimumHeight(36);
     connect(m_btnSubmit, &QPushButton::clicked, this, &MainWindow::onSubmitAnswerClicked);
@@ -166,6 +157,7 @@ QWidget* MainWindow::createQuizPage() {
     m_btnNext->setVisible(false);
     connect(m_btnNext, &QPushButton::clicked, this, &MainWindow::onNextQuestionClicked);
 
+    btnBar->addWidget(btnAbort);
     btnBar->addStretch();
     btnBar->addWidget(m_btnSubmit);
     btnBar->addWidget(m_btnNext);
@@ -174,16 +166,13 @@ QWidget* MainWindow::createQuizPage() {
     return page;
 }
 
-
-// ЭКРАН 3: ПОДВЕДЕНИЕ ИТОГОВ (п. 1.2.3)
-
 QWidget* MainWindow::createResultPage() {
     QWidget *page = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setSpacing(12);
     layout->setContentsMargins(25, 20, 25, 20);
 
-    QLabel *title = new QLabel("<h2>Результаты тестирования</h2>", page);
+    QLabel *title = new QLabel("<h2>\xD0\xA0" "езультаты тестирования</h2>", page);
     title->setAlignment(Qt::AlignCenter);
     layout->addWidget(title);
 
@@ -197,7 +186,7 @@ QWidget* MainWindow::createResultPage() {
     m_recommendationsEdit->setMaximumHeight(110);
     layout->addWidget(m_recommendationsEdit);
 
-    layout->addWidget(new QLabel("<b>Разбор допущенных ошибок:</b>", page));
+    layout->addWidget(new QLabel("<b>\xD0\xA0" "азбор допущенных ошибок:</b>", page));
     m_mistakesEdit = new QTextEdit(page);
     m_mistakesEdit->setReadOnly(true);
     layout->addWidget(m_mistakesEdit);
@@ -209,9 +198,6 @@ QWidget* MainWindow::createResultPage() {
 
     return page;
 }
-
-
-// ЛОГИКА ОБНОВЛЕНИЯ ЭКРАНОВ
 
 void MainWindow::refreshMenuState() {
     int totalQ = m_db->getTotalQuestionsCount(-1);
@@ -231,28 +217,29 @@ void MainWindow::refreshMenuState() {
         m_categoryCombo->addItem(it.value(), it.key());
     }
 
-    // Показываем кнопку продолжения, только если в БД есть незавершенная сессия
     m_btnResume->setVisible(m_db->hasSavedSession());
 }
 
 void MainWindow::onStartNewClicked() {
     int catId = m_categoryCombo->currentData().toInt();
-    QuizMode mode = m_radioTraining->isChecked() ? QuizMode::Training : QuizMode::Exam;
+    QuizMode mode = m_radioTraining->isChecked() ? ModeTraining : ModeExam;
 
     if (m_db->getTotalQuestionsCount(catId) == 0) {
         QMessageBox::warning(this, "Внимание", "В выбранной категории пока нет вопросов.");
         return;
     }
 
-    m_timerLabel->setVisible(mode == QuizMode::Exam);
-    m_engine->startNewQuiz(catId, mode, 600); // 600 сек = 10 минут на экзамен
+    m_timerLabel->setVisible(mode == ModeExam);
+    m_engine->startNewQuiz(catId, mode, 600);
     m_stackedWidget->setCurrentIndex(1);
 }
 
 void MainWindow::onResumeClicked() {
     if (m_engine->resumeSavedQuiz()) {
-        m_timerLabel->setVisible(m_engine->currentMode() == QuizMode::Exam);
-        m_stackedWidget->setCurrentIndex(1);
+        if (m_stackedWidget->currentIndex() != 2) {
+            m_timerLabel->setVisible(m_engine->currentMode() == ModeExam);
+            m_stackedWidget->setCurrentIndex(1);
+        }
     } else {
         QMessageBox::information(this, "Информация", "Не удалось восстановить сессию.");
         refreshMenuState();
@@ -263,35 +250,38 @@ void MainWindow::updateQuestionUI(const Question &q, int index, int total) {
     m_progressLabel->setText(QString("Вопрос %1 из %2").arg(index + 1).arg(total));
     m_categoryLabel->setText(QString("Тема: %1 (Баллов: %2)").arg(q.categoryName).arg(q.points));
     m_questionTextLabel->setText(q.text);
+
     if (q.codeSnippet.trimmed().isEmpty()) {
-    m_codeEdit->setVisible(false);
+        m_codeEdit->setVisible(false);
     } else {
-    m_codeEdit->setVisible(true);
-    m_codeEdit->setPlainText(q.codeSnippet);
+        m_codeEdit->setVisible(true);
+        m_codeEdit->setPlainText(q.codeSnippet);
     }
-    // Очищаем старые радиокнопки
-    QLayoutItem *child;
+
+    QLayoutItem *child = nullptr;
     while ((child = m_answersLayout->takeAt(0)) != nullptr) {
         if (child->widget()) {
-            m_answersGroup->removeButton(qobject_cast<QAbstractButton*>(child->widget()));
+            QAbstractButton *btn = qobject_cast<QAbstractButton*>(child->widget());
+            if (btn) {
+                m_answersGroup->removeButton(btn);
+            }
             delete child->widget();
         }
         delete child;
     }
 
-    // Создаем новые варианты ответа
-    for (const AnswerOption &opt : q.options) {
+    for (int i = 0; i < q.options.size(); ++i) {
+        const AnswerOption &opt = q.options[i];
         QRadioButton *rb = new QRadioButton(opt.text, this);
-        m_answersLayout->addWidget(rb);
-        m_answersGroup->addButton(rb, opt.id);
-    }
+                m_answersLayout->addWidget(rb);
+                m_answersGroup->addButton(rb, opt.id);
+            }
 
     m_feedbackLabel->setVisible(false);
     m_btnSubmit->setVisible(true);
     m_btnSubmit->setEnabled(true);
     m_btnNext->setVisible(false);
 }
-
 void MainWindow::onSubmitAnswerClicked() {
     int selectedId = m_answersGroup->checkedId();
     if (selectedId == -1) {
@@ -306,7 +296,6 @@ void MainWindow::onSubmitAnswerClicked() {
 void MainWindow::showAnswerFeedback(bool isCorrect, int correctAnswerId, const QString &explanation) {
     Q_UNUSED(correctAnswerId);
 
-    // Блокируем радиокнопки после ответа в режиме тренировки
     for (QAbstractButton *btn : m_answersGroup->buttons()) {
         btn->setEnabled(false);
     }
@@ -347,29 +336,56 @@ void MainWindow::showResultsUI(const QuizResult &result) {
 
     m_recommendationsEdit->setPlainText(result.recommendations);
 
-    // Формируем разбор ошибок
     QVector<Question> allQuestions = m_db->getQuestions(-1);
+    QMap<int, Question> questionMap;
+    for (int i = 0; i < allQuestions.size(); ++i) {
+        questionMap.insert(allQuestions[i].id, allQuestions[i]);
+    }
+
+    QMap<int, UserAnswerRecord> answersMap;
+    for (int i = 0; i < result.detailedAnswers.size(); ++i) {
+        answersMap.insert(result.detailedAnswers[i].questionId, result.detailedAnswers[i]);
+    }
+
     QString mistakesText;
     int errorNum = 1;
 
-    for (const UserAnswerRecord &rec : result.detailedAnswers) {
-        if (!rec.isCorrect) {
-            for (const Question &q : allQuestions) {
-                if (q.id == rec.questionId) {
-                    QString userAns, rightAns;
-                    for (const AnswerOption &opt : q.options) {
-                        if (opt.id == rec.selectedAnswerId) userAns = opt.text;
-                        if (opt.isCorrect) rightAns = opt.text;
-                    }
-                    mistakesText += QString("%1) Вопрос: %2\n   Ваш ответ: %3\n   Правильный ответ: %4\n   Пояснение: %5\n\n")
-                                    .arg(errorNum++)
-                                    .arg(q.text)
-                                    .arg(userAns)
-                                    .arg(rightAns)
-                                    .arg(q.explanation);
-                    break;
-                }
+    for (int i = 0; i < result.questionIds.size(); ++i) {
+        int qId = result.questionIds[i];
+        if (!questionMap.contains(qId)) continue;
+        const Question &q = questionMap[qId];
+
+        QString rightAns;
+        for (int j = 0; j < q.options.size(); ++j) {
+            if (q.options[j].isCorrect) {
+                rightAns = q.options[j].text;
+                break;
             }
+        }
+
+        if (answersMap.contains(qId)) {
+            const UserAnswerRecord &rec = answersMap[qId];
+            if (!rec.isCorrect) {
+                QString userAns;
+                for (int j = 0; j < q.options.size(); ++j) {
+                    if (q.options[j].id == rec.selectedAnswerId) {
+                        userAns = q.options[j].text;
+                        break;
+                    }
+                }
+                mistakesText += QString("%1) Вопрос: %2\n   Ваш ответ: %3\n   Правильный ответ: %4\n   Пояснение: %5\n\n")
+                                .arg(errorNum++)
+                                .arg(q.text)
+                                .arg(userAns)
+                                .arg(rightAns)
+                                .arg(q.explanation);
+            }
+        } else {
+            mistakesText += QString("%1) Вопрос: %2\n   Ваш ответ: [Не дан ответ — истекло время]\n   Правильный ответ: %3\n   Пояснение: %4\n\n")
+                            .arg(errorNum++)
+                            .arg(q.text)
+                            .arg(rightAns)
+                            .arg(q.explanation);
         }
     }
 
@@ -382,7 +398,7 @@ void MainWindow::showResultsUI(const QuizResult &result) {
 }
 
 void MainWindow::onBackToMenuClicked() {
+    m_engine->saveStateOnExit();
     refreshMenuState();
     m_stackedWidget->setCurrentIndex(0);
 }
-

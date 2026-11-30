@@ -1,12 +1,9 @@
-//Реализация `QuizEngine.cpp`
-//Этот класс управляет процессом тестирования, таймером и формированием персональных рекомендаций
-
-#include "QuizEngine.h"
+#include "quizengine.h"
 
 QuizEngine::QuizEngine(DatabaseManager *dbManager, QObject *parent)
     : QObject(parent), m_db(dbManager) {
     m_timer = new QTimer(this);
-    m_timer->setInterval(1000); // Тик раз в 1 секунду
+    m_timer->setInterval(1000);
     connect(m_timer, &QTimer::timeout, this, &QuizEngine::onTimerTimeout);
 }
 
@@ -22,21 +19,20 @@ void QuizEngine::startNewQuiz(int categoryId, QuizMode mode, int examDurationSec
     m_state.currentScore = 0;
     m_state.timeLeftSeconds = examDurationSeconds;
 
-    for (const Question &q : m_questions) {
-        m_state.questionIds.append(q.id);
+    for (int i = 0; i < m_questions.size(); ++i) {
+        m_state.questionIds.append(m_questions[i].id);
     }
 
     if (m_questions.isEmpty()) return;
 
-    // Сразу сохраняем начальное состояние (п. 1.1.3 ТЗ)
     m_db->saveSessionProgress(m_state);
 
-    if (mode == QuizMode::Exam) {
+    if (mode == ModeExam) {
         emit timerTick(m_state.timeLeftSeconds);
         m_timer->start();
     }
 
-    emit questionChanged(m_questions[0], 0, m_questions.size());
+    emit questionChanged(m_questions[0],0, m_questions.size());
 }
 
 bool QuizEngine::resumeSavedQuiz() {
@@ -45,18 +41,33 @@ bool QuizEngine::resumeSavedQuiz() {
     m_state = m_db->loadSavedSession();
     m_questions = m_db->getQuestionsByIds(m_state.questionIds);
 
-    if (m_questions.isEmpty() || m_state.currentIndex >= m_questions.size()) {
+    if (m_questions.isEmpty()) {
         m_db->clearSavedSession();
         return false;
     }
 
-    if (m_state.mode == QuizMode::Exam) {
+    if (m_state.currentIndex >= m_questions.size()) {
+        finishQuiz();
+        return true;
+    }
+
+    if (m_state.mode == ModeExam) {
+        if (m_state.timeLeftSeconds <= 0) {
+            finishQuiz();
+            return true;
+        }
         emit timerTick(m_state.timeLeftSeconds);
         m_timer->start();
     }
 
     emit questionChanged(m_questions[m_state.currentIndex], m_state.currentIndex, m_questions.size());
     return true;
+}
+
+void QuizEngine::saveStateOnExit() {
+    if (m_state.hasActiveSession && m_state.currentIndex < m_questions.size()) {
+        m_db->saveSessionProgress(m_state);
+    }
 }
 
 void QuizEngine::submitAnswer(int selectedAnswerId) {
@@ -66,7 +77,8 @@ void QuizEngine::submitAnswer(int selectedAnswerId) {
     bool isCorrect = false;
     int correctOptionId = -1;
 
-    for (const AnswerOption &opt : currentQ.options) {
+    for (int i = 0; i < currentQ.options.size(); ++i) {
+        const AnswerOption &opt = currentQ.options[i];
         if (opt.isCorrect) {
             correctOptionId = opt.id;
             if (opt.id == selectedAnswerId) {
@@ -79,22 +91,18 @@ void QuizEngine::submitAnswer(int selectedAnswerId) {
         m_state.currentScore += currentQ.points;
     }
 
-    // Записываем ответ в историю сессии
     UserAnswerRecord record;
     record.questionId = currentQ.id;
     record.selectedAnswerId = selectedAnswerId;
     record.isCorrect = isCorrect;
     m_state.history.append(record);
 
-    // Сдвигаем индекс на следующий вопрос и АВТОСОХРАНЯЕМ прогресс (п. 1.1.3 ТЗ)
     m_state.currentIndex++;
     m_db->saveSessionProgress(m_state);
 
-    // В тренировочном режиме отправляем результат проверки для показа пояснения
-    if (m_state.mode == QuizMode::Training) {
+    if (m_state.mode == ModeTraining) {
         emit answerChecked(isCorrect, correctOptionId, currentQ.explanation);
     } else {
-        // В экзаменационном режиме сразу переходим дальше без подсказок
         nextQuestion();
     }
 }
@@ -119,20 +127,22 @@ void QuizEngine::onTimerTimeout() {
 
 void QuizEngine::finishQuiz() {
     m_timer->stop();
-    m_db->clearSavedSession(); // Тест завершен, автосохранение больше не нужно
+    m_state.hasActiveSession = false;
+    m_db->clearSavedSession();
 
     QuizResult res;
     res.totalQuestions = m_questions.size();
     res.earnedPoints = m_state.currentScore;
+    res.questionIds = m_state.questionIds;
     res.detailedAnswers = m_state.history;
     res.correctCount = 0;
     res.maxPoints = 0;
 
-    for (const Question &q : m_questions) {
-        res.maxPoints += q.points;
+    for (int i = 0; i < m_questions.size(); ++i) {
+        res.maxPoints += m_questions[i].points;
     }
-    for (const UserAnswerRecord &rec : m_state.history) {
-        if (rec.isCorrect) res.correctCount++;
+    for (int i = 0; i < m_state.history.size(); ++i) {
+        if (m_state.history[i].isCorrect) res.correctCount++;
     }
 
     res.recommendations = generateRecommendations();
@@ -144,19 +154,18 @@ void QuizEngine::finishQuiz() {
 QString QuizEngine::generateRecommendations() const {
     QMap<QString, int> errorsByCategory;
 
-    // Подсчитываем ошибки по каждой теме
-    for (const UserAnswerRecord &rec : m_state.history) {
+    for (int i = 0; i < m_state.history.size(); ++i) {
+        const UserAnswerRecord &rec = m_state.history[i];
         if (!rec.isCorrect) {
-            for (const Question &q : m_questions) {
-                if (q.id == rec.questionId) {
-                    errorsByCategory[q.categoryName]++;
+            for (int j = 0; j < m_questions.size(); ++j) {
+                if (m_questions[j].id == rec.questionId) {
+                    errorsByCategory[m_questions[j].categoryName]++;
                     break;
                 }
             }
         }
     }
 
-    // Учитываем неотвеченные вопросы (если в экзамене закончилось время)
     if (m_state.history.size() < m_questions.size()) {
         for (int i = m_state.history.size(); i < m_questions.size(); ++i) {
             errorsByCategory[m_questions[i].categoryName]++;

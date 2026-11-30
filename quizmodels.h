@@ -5,58 +5,65 @@
 #include <QVector>
 #include <QMap>
 
-// Режимы работы
-enum class QuizMode {
-    Training = 0, // Тренировочный (подсказки, пояснения)
-    Exam = 1      // Экзаменационный (таймер, без подсказок)
+enum QuizMode {
+    ModeTraining = 0,
+    ModeExam = 1
 };
 
-// Вариант ответа
 struct AnswerOption {
     int id;
     QString text;
     bool isCorrect;
+
+    AnswerOption() : id(0), isCorrect(false) {}
 };
 
-// Вопрос
 struct Question {
     int id;
     int categoryId;
     QString categoryName;
     QString text;
-    QString codeSnippet;  // Фрагмент кода на C++ (может быть пустым)
-    QString explanation;  // Пояснение для тренировочного режима
-    int points;           // Вес вопроса в баллах
+    QString codeSnippet;
+    QString explanation;
+    int points;
     QVector<AnswerOption> options;
+
+    Question() : id(0), categoryId(0), points(1) {}
 };
 
-// Запись об ответе пользователя (для разбора ошибок в конце)
 struct UserAnswerRecord {
     int questionId;
     int selectedAnswerId;
     bool isCorrect;
+
+    UserAnswerRecord() : questionId(0), selectedAnswerId(-1), isCorrect(false) {}
 };
 
-// Состояние активной сессии для автосохранения
 struct SessionState {
-    bool hasActiveSession = false;
+    bool hasActiveSession;
     QuizMode mode;
-    int categoryId;             // -1 если выбраны "Все темы"
-    QVector<int> questionIds;   // Порядок вопросов в текущей попытке
-    int currentIndex = 0;
-    int currentScore = 0;
-    int timeLeftSeconds = 0;
+    int categoryId;
+    QVector<int> questionIds;
+    int currentIndex;
+    int currentScore;
+    int timeLeftSeconds;
     QVector<UserAnswerRecord> history;
+
+    SessionState()
+        : hasActiveSession(false), mode(ModeTraining), categoryId(-1),
+          currentIndex(0), currentScore(0), timeLeftSeconds(0) {}
 };
 
-// Итоговый отчет (п. 1.2.3 ТЗ)
 struct QuizResult {
     int correctCount;
     int totalQuestions;
     int earnedPoints;
     int maxPoints;
-    QString recommendations;    // Текст рекомендаций по слабым темам
+    QString recommendations;
+    QVector<int> questionIds;
     QVector<UserAnswerRecord> detailedAnswers;
+
+    QuizResult() : correctCount(0), totalQuestions(0), earnedPoints(0), maxPoints(0) {}
 };
 
-#endif // QUIZMODELS_H
+#endif
