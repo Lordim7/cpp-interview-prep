@@ -9,13 +9,15 @@
 
 DatabaseManager::DatabaseManager(QObject *parent) : QObject(parent) {}
 
-DatabaseManager::~DatabaseManager() {
+DatabaseManager::~DatabaseManager()
+{
     if (m_db.isOpen()) {
         m_db.close();
     }
 }
 
-bool DatabaseManager::initDatabase(const QString &dbPath) {
+bool DatabaseManager::initDatabase(const QString &dbPath)
+{
     m_db = QSqlDatabase::addDatabase("QSQLITE");
     m_db.setDatabaseName(dbPath);
 
@@ -28,8 +30,16 @@ bool DatabaseManager::initDatabase(const QString &dbPath) {
     return true;
 }
 
-void DatabaseManager::createTablesIfNotExist() {
+void DatabaseManager::createTablesIfNotExist()
+{
     QSqlQuery query;
+
+    query.exec("CREATE TABLE IF NOT EXISTS Users ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "login TEXT UNIQUE NOT NULL, "
+               "password TEXT NOT NULL, "
+               "full_name TEXT NOT NULL, "
+               "role INTEGER NOT NULL DEFAULT 0)");
 
     query.exec("CREATE TABLE IF NOT EXISTS Categories ("
                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -52,23 +62,34 @@ void DatabaseManager::createTablesIfNotExist() {
                "FOREIGN KEY(question_id) REFERENCES Questions(id))");
 
     query.exec("CREATE TABLE IF NOT EXISTS ActiveSession ("
-               "id INTEGER PRIMARY KEY CHECK (id = 1), "
+               "user_id INTEGER PRIMARY KEY, "
                "mode INTEGER, "
                "category_id INTEGER, "
                "question_ids_json TEXT, "
                "current_index INTEGER, "
                "current_score INTEGER, "
                "time_left INTEGER, "
-               "history_json TEXT)");
+               "history_json TEXT, "
+               "FOREIGN KEY(user_id) REFERENCES Users(id))");
 
     query.exec("CREATE TABLE IF NOT EXISTS History ("
                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "user_id INTEGER, "
+               "category_name TEXT, "
                "date TEXT, "
                "mode INTEGER, "
                "score INTEGER, "
                "max_score INTEGER, "
-               "recommendations TEXT)");
+               "recommendations TEXT, "
+               "FOREIGN KEY(user_id) REFERENCES Users(id))");
 
+    query.exec("SELECT COUNT(*) FROM Users");
+    if (query.next() && query.value(0).toInt() == 0) {
+        query.exec("INSERT INTO Users (login, password, full_name, role) "
+                   "VALUES ('teacher', '1234', 'Преподаватель С++', 1)");
+        query.exec("INSERT INTO Users (login, password, full_name, role) "
+                   "VALUES ('student1', '1111', 'Иванов Иван', 0)");
+    }
 
     query.exec("SELECT COUNT(*) FROM Categories");
     if (query.next() && query.value(0).toInt() == 0) {
@@ -76,7 +97,56 @@ void DatabaseManager::createTablesIfNotExist() {
     }
 }
 
-QMap<int, QString> DatabaseManager::getCategories() {
+UserInfo DatabaseManager::authenticateUser(const QString &login, const QString &password)
+{
+    UserInfo user;
+    QSqlQuery query;
+    query.prepare("SELECT id, login, full_name, role FROM Users WHERE login = :login AND password = :pass");
+    query.bindValue(":login", login.trimmed());
+    query.bindValue(":pass", password);
+
+    if (query.exec() && query.next()) {
+        user.id = query.value(0).toInt();
+        user.login = query.value(1).toString();
+        user.fullName = query.value(2).toString();
+        user.role = static_cast<UserRole>(query.value(3).toInt());
+    }
+    return user;
+}
+
+bool DatabaseManager::addStudent(const QString &login, const QString &password, const QString &fullName)
+{
+    if (login.trimmed().isEmpty() || password.isEmpty() || fullName.trimmed().isEmpty()) {
+        return false;
+    }
+
+    QSqlQuery query;
+    query.prepare("INSERT INTO Users (login, password, full_name, role) "
+                  "VALUES (:login, :pass, :name, 0)");
+    query.bindValue(":login", login.trimmed());
+    query.bindValue(":pass", password);
+    query.bindValue(":name", fullName.trimmed());
+
+    return query.exec();
+}
+
+QVector<UserInfo> DatabaseManager::getAllStudents()
+{
+    QVector<UserInfo> students;
+    QSqlQuery query("SELECT id, login, full_name, role FROM Users WHERE role = 0 ORDER BY full_name");
+    while (query.next()) {
+        UserInfo u;
+        u.id = query.value(0).toInt();
+        u.login = query.value(1).toString();
+        u.fullName = query.value(2).toString();
+        u.role = UserRole::Student;
+        students.append(u);
+    }
+    return students;
+}
+
+QMap<int, QString> DatabaseManager::getCategories()
+{
     QMap<int, QString> map;
     QSqlQuery query("SELECT id, name FROM Categories ORDER BY id");
     while (query.next()) {
@@ -85,7 +155,8 @@ QMap<int, QString> DatabaseManager::getCategories() {
     return map;
 }
 
-int DatabaseManager::getTotalQuestionsCount(int categoryId) {
+int DatabaseManager::getTotalQuestionsCount(int categoryId)
+{
     QSqlQuery query;
     if (categoryId == -1) {
         query.prepare("SELECT COUNT(*) FROM Questions");
@@ -99,16 +170,17 @@ int DatabaseManager::getTotalQuestionsCount(int categoryId) {
     return 0;
 }
 
-QVector<Question> DatabaseManager::getQuestions(int categoryId) {
+QVector<Question> DatabaseManager::getQuestions(int categoryId)
+{
     QVector<Question> list;
     QSqlQuery query;
-
     QString sql = "SELECT q.id, q.category_id, c.name, q.text, q.code, q.explanation, q.points "
                   "FROM Questions q JOIN Categories c ON q.category_id = c.id ";
     if (categoryId != -1) {
         sql += "WHERE q.category_id = :catId ";
     }
     sql += "ORDER BY RANDOM()";
+
     query.prepare(sql);
     if (categoryId != -1) {
         query.bindValue(":catId", categoryId);
@@ -124,7 +196,6 @@ QVector<Question> DatabaseManager::getQuestions(int categoryId) {
             q.codeSnippet = query.value(4).toString();
             q.explanation = query.value(5).toString();
             q.points = query.value(6).toInt();
-
 
             QSqlQuery ansQuery;
             ansQuery.prepare("SELECT id, text, is_correct FROM Answers WHERE question_id = :qId");
@@ -144,7 +215,8 @@ QVector<Question> DatabaseManager::getQuestions(int categoryId) {
     return list;
 }
 
-QVector<Question> DatabaseManager::getQuestionsByIds(const QVector<int> &ids) {
+QVector<Question> DatabaseManager::getQuestionsByIds(const QVector<int> &ids)
+{
     QVector<Question> all = getQuestions(-1);
     QVector<Question> ordered;
     for (int id : ids) {
@@ -158,17 +230,20 @@ QVector<Question> DatabaseManager::getQuestionsByIds(const QVector<int> &ids) {
     return ordered;
 }
 
-bool DatabaseManager::hasSavedSession() {
-    QSqlQuery query("SELECT COUNT(*) FROM ActiveSession WHERE id = 1");
+bool DatabaseManager::hasSavedSession(int userId)
+{
+    QSqlQuery query;
+    query.prepare("SELECT COUNT(*) FROM ActiveSession WHERE user_id = :uid");
+    query.bindValue(":uid", userId);
     return (query.exec() && query.next() && query.value(0).toInt() > 0);
 }
 
-bool DatabaseManager::saveSessionProgress(const SessionState &state) {
+bool DatabaseManager::saveSessionProgress(const SessionState &state)
+{
     QJsonArray qIdsArray;
     for (int id : state.questionIds) {
         qIdsArray.append(id);
     }
-
 
     QJsonArray histArray;
     for (const UserAnswerRecord &rec : state.history) {
@@ -181,9 +256,9 @@ bool DatabaseManager::saveSessionProgress(const SessionState &state) {
 
     QSqlQuery query;
     query.prepare("INSERT OR REPLACE INTO ActiveSession "
-                  "(id, mode, category_id, question_ids_json, current_index, current_score, time_left, history_json) "
-                  "VALUES (1, :mode, :catId, :qIds, :idx, :score, :time, :hist)");
-
+                  "(user_id, mode, category_id, question_ids_json, current_index, current_score, time_left, history_json) "
+                  "VALUES (:uid, :mode, :catId, :qIds, :idx, :score, :time, :hist)");
+    query.bindValue(":uid", state.userId);
     query.bindValue(":mode", static_cast<int>(state.mode));
     query.bindValue(":catId", state.categoryId);
     query.bindValue(":qIds", QString(QJsonDocument(qIdsArray).toJson(QJsonDocument::Compact)));
@@ -195,13 +270,17 @@ bool DatabaseManager::saveSessionProgress(const SessionState &state) {
     return query.exec();
 }
 
-SessionState DatabaseManager::loadSavedSession() {
+SessionState DatabaseManager::loadSavedSession(int userId)
+{
     SessionState state;
-    QSqlQuery query("SELECT mode, category_id, question_ids_json, current_index, current_score, time_left, history_json "
-                    "FROM ActiveSession WHERE id = 1");
+    QSqlQuery query;
+    query.prepare("SELECT mode, category_id, question_ids_json, current_index, current_score, time_left, history_json "
+                  "FROM ActiveSession WHERE user_id = :uid");
+    query.bindValue(":uid", userId);
 
     if (query.exec() && query.next()) {
         state.hasActiveSession = true;
+        state.userId = userId;
         state.mode = static_cast<QuizMode>(query.value(0).toInt());
         state.categoryId = query.value(1).toInt();
 
@@ -209,42 +288,91 @@ SessionState DatabaseManager::loadSavedSession() {
         for (const QJsonValue &val : qIdsArray) {
             state.questionIds.append(val.toInt());
         }
+
         state.currentIndex = query.value(3).toInt();
         state.currentScore = query.value(4).toInt();
         state.timeLeftSeconds = query.value(5).toInt();
         QJsonArray histArray = QJsonDocument::fromJson(query.value(6).toString().toUtf8()).array();
         for (const QJsonValue &val : histArray) {
-        QJsonObject obj = val.toObject();
-        UserAnswerRecord rec;
-        rec.questionId = obj["qId"].toInt();
-        rec.selectedAnswerId = obj["aId"].toInt();
-        rec.isCorrect = obj["ok"].toBool();
-        state.history.append(rec);
+            QJsonObject obj = val.toObject();
+            UserAnswerRecord rec;
+            rec.questionId = obj["qId"].toInt();
+            rec.selectedAnswerId = obj["aId"].toInt();
+            rec.isCorrect = obj["ok"].toBool();
+            state.history.append(rec);
         }
     }
-        return state;
+    return state;
 }
 
-void DatabaseManager::clearSavedSession() {
-        QSqlQuery query("DELETE FROM ActiveSession WHERE id = 1");
-        query.exec();
+void DatabaseManager::clearSavedSession(int userId)
+{
+    QSqlQuery query;
+    query.prepare("DELETE FROM ActiveSession WHERE user_id = :uid");
+    query.bindValue(":uid", userId);
+    query.exec();
 }
 
-bool DatabaseManager::saveFinalResult(const QuizResult &result, QuizMode mode) {
-        QSqlQuery query;
-        query.prepare("INSERT INTO History (date, mode, score, max_score, recommendations) "
-        "VALUES (:date, :mode, :score, :maxScore, :rec)");
-        query.bindValue(":date", QDateTime::currentDateTime().toString("dd.MM.yyyy HH:mm"));
-        query.bindValue(":mode", static_cast<int>(mode));
-        query.bindValue(":score", result.earnedPoints);
-        query.bindValue(":maxScore", result.maxPoints);
-        query.bindValue(":rec", result.recommendations);
-        return query.exec();
+bool DatabaseManager::saveFinalResult(int userId, const QuizResult &result, QuizMode mode)
+{
+    QSqlQuery query;
+    query.prepare("INSERT INTO History (user_id, category_name, date, mode, score, max_score, recommendations) "
+                  "VALUES (:uid, :catName, :date, :mode, :score, :maxScore, :rec)");
+    query.bindValue(":uid", userId);
+    query.bindValue(":catName", result.categoryName);
+    query.bindValue(":date", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm"));
+    query.bindValue(":mode", static_cast<int>(mode));
+    query.bindValue(":score", result.earnedPoints);
+    query.bindValue(":maxScore", result.maxPoints);
+    query.bindValue(":rec", result.recommendations);
+
+    return query.exec();
+}
+
+QVector<StatRecord> DatabaseManager::getStatistics(int userId, const QString &dateFrom, const QString &dateTo)
+{
+    QVector<StatRecord> records;
+    QString sql = "SELECT h.id, u.full_name, h.category_name, h.date, h.mode, h.score, h.max_score, h.recommendations "
+                  "FROM History h JOIN Users u ON h.user_id = u.id WHERE 1=1 ";
+
+    if (userId != -1) {
+        sql += "AND h.user_id = :uid ";
+    }
+    if (!dateFrom.isEmpty()) {
+        sql += "AND substr(h.date, 1, 10) >= :dateFrom ";
+    }
+    if (!dateTo.isEmpty()) {
+        sql += "AND substr(h.date, 1, 10) <= :dateTo ";
+    }
+    sql += "ORDER BY h.date DESC";
+
+    QSqlQuery query;
+    query.prepare(sql);
+    if (userId != -1) query.bindValue(":uid", userId);
+    if (!dateFrom.isEmpty()) query.bindValue(":dateFrom", dateFrom);
+    if (!dateTo.isEmpty()) query.bindValue(":dateTo", dateTo);
+
+    if (query.exec()) {
+        while (query.next()) {
+            StatRecord rec;
+            rec.id = query.value(0).toInt();
+            rec.studentName = query.value(1).toString();
+            rec.categoryName = query.value(2).toString();
+            rec.date = query.value(3).toString();
+            rec.mode = static_cast<QuizMode>(query.value(4).toInt());
+            rec.score = query.value(5).toInt();
+            rec.maxScore = query.value(6).toInt();
+            rec.recommendations = query.value(7).toString();
+            records.append(rec);
+        }
+    }
+    return records;
 }
 
 void DatabaseManager::insertQuestionHelper(int catId, const QString &text, const QString &code,
                                            const QString &explanation, int points,
-                                           const QStringList &options, int correctIndex) {
+                                           const QStringList &options, int correctIndex)
+{
     QSqlQuery q;
     q.prepare("INSERT INTO Questions (category_id, text, code, explanation, points) "
               "VALUES (:cat, :txt, :code, :exp, :pts)");
@@ -266,7 +394,8 @@ void DatabaseManager::insertQuestionHelper(int catId, const QString &text, const
     }
 }
 
-void DatabaseManager::seedQuestions() {
+void DatabaseManager::seedQuestions()
+{
     QSqlQuery query;
     query.exec("INSERT INTO Categories (id, name) VALUES (1, 'Указатели и ссылки')");
     query.exec("INSERT INTO Categories (id, name) VALUES (2, 'ООП (4 свойства)')");
@@ -292,7 +421,7 @@ void DatabaseManager::seedQuestions() {
     insertQuestionHelper(1,
         "Что выведет данный код на экран?",
         "int arr[] = {10, 20, 30, 40};\nint* p = arr;\nstd::cout << *(p + 2);",
-        "Арифметика указателей сдвигает адрес на 2 элемента типа int вперед от начала массива (arr -> arr), что равно 30.",
+        "Арифметика указателей сдвигает адрес на 2 элемента типа int вперед от начала массива, что равно 30.",
         1,
         QStringList() << "12" << "20" << "30" << "Адрес третьего элемента",
         2);
@@ -315,7 +444,7 @@ void DatabaseManager::seedQuestions() {
 
     insertQuestionHelper(1,
         "Что такое «висячий указатель» (dangling pointer)?",
-        "int* ptr = new int(42);\ndelete ptr;\n// ptr все еще хранит старый адрес",
+        "int* ptr = new int(42);\ndelete ptr;",
         "Висячий указатель ссылается на область памяти, которая уже была освобождена. Обращение к нему приводит к неопределенному поведению (UB).",
         1,
         QStringList() << "Указатель, инициализированный значением NULL" << "Указатель на уже освобожденную область памяти" << "Указатель на функцию без параметров",
@@ -358,7 +487,7 @@ void DatabaseManager::seedQuestions() {
         "",
         "Инкапсуляция объединяет данные и методы работы с ними в одном классе, скрывая детали реализации от внешнего доступа.",
         1,
-        QStringList() << "Полиморфизм" << "Наследование" << "Инкапсуляция" << "Абстракция",
+        QStringList() << "Полиморзм" << "Наследование" << "Инкапсуляция" << "Абстракция",
         2);
 
     insertQuestionHelper(2,
@@ -368,7 +497,6 @@ void DatabaseManager::seedQuestions() {
         1,
         QStringList() << "static" << "virtual" << "friend" << "explicit",
         1);
-
     insertQuestionHelper(2,
         "Зачем в базовом полиморфном классе деструктор обязательно объявляют виртуальным?",
         "Base* obj = new Derived();\ndelete obj;",
@@ -419,7 +547,8 @@ void DatabaseManager::seedQuestions() {
 
     insertQuestionHelper(2,
         "Какую проблему решает виртуальное наследование (class B : virtual public A)?",
-        "","Виртуальное наследование решает «проблему ромба» (Diamond Problem) при множественном наследовании, гарантируя наличие только одной общей копии базового класса A.",
+        "",
+        "Виртуальное наследование решает «проблему ромба» (Diamond Problem) при множественном наследовании, гарантируя наличие только одной общей копии базового класса A.",
         2,
         QStringList() << "Ускоряет вызов виртуальных функций" << "Устраняет дублирование базового класса при ромбовидном множественном наследовании" << "Запрещает дальнейшее наследование от класса",
         1);
@@ -538,7 +667,7 @@ void DatabaseManager::seedQuestions() {
 
     insertQuestionHelper(4,
         "Что произойдет, если память была выделена через new[], а освобождена через обычный delete (без скобок)?",
-        "int* arr = new int;\ndelete arr;",
+        "int* arr = new int[5];\ndelete arr;",
         "Вызов delete вместо delete[] для массива приводит к неопределенному поведению (UB).",
         2,
         QStringList() << "Память освободится корректно" << "Неопределенное поведение (UB) и утечка ресурсов элементов" << "Компилятор сам заменит delete на delete[]",

@@ -5,17 +5,29 @@
 #include <QVector>
 #include <QMap>
 
-enum QuizMode {
-    ModeTraining = 0,
-    ModeExam = 1
+enum class UserRole {
+    Student = 0,
+    Teacher = 1
+};
+
+struct UserInfo {
+    int id = -1;
+    QString login;
+    QString fullName;
+    UserRole role = UserRole::Student;
+
+    bool isValid() const { return id != -1; }
+};
+
+enum class QuizMode {
+    Training = 0,
+    Exam = 1
 };
 
 struct AnswerOption {
     int id;
     QString text;
     bool isCorrect;
-
-    AnswerOption() : id(0), isCorrect(false) {}
 };
 
 struct Question {
@@ -27,31 +39,24 @@ struct Question {
     QString explanation;
     int points;
     QVector<AnswerOption> options;
-
-    Question() : id(0), categoryId(0), points(1) {}
 };
 
 struct UserAnswerRecord {
     int questionId;
     int selectedAnswerId;
     bool isCorrect;
-
-    UserAnswerRecord() : questionId(0), selectedAnswerId(-1), isCorrect(false) {}
 };
 
 struct SessionState {
-    bool hasActiveSession;
+    bool hasActiveSession = false;
+    int userId = -1;
     QuizMode mode;
     int categoryId;
     QVector<int> questionIds;
-    int currentIndex;
-    int currentScore;
-    int timeLeftSeconds;
+    int currentIndex = 0;
+    int currentScore = 0;
+    int timeLeftSeconds = 0;
     QVector<UserAnswerRecord> history;
-
-    SessionState()
-        : hasActiveSession(false), mode(ModeTraining), categoryId(-1),
-          currentIndex(0), currentScore(0), timeLeftSeconds(0) {}
 };
 
 struct QuizResult {
@@ -59,11 +64,20 @@ struct QuizResult {
     int totalQuestions;
     int earnedPoints;
     int maxPoints;
+    QString categoryName;
     QString recommendations;
-    QVector<int> questionIds;
     QVector<UserAnswerRecord> detailedAnswers;
+};
 
-    QuizResult() : correctCount(0), totalQuestions(0), earnedPoints(0), maxPoints(0) {}
+struct StatRecord {
+    int id;
+    QString studentName;
+    QString categoryName;
+    QString date;
+    QuizMode mode;
+    int score;
+    int maxScore;
+    QString recommendations;
 };
 
 #endif
